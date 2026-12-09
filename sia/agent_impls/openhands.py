@@ -102,7 +102,12 @@ async def run_agent_openhands(
         # Trajectory will be saved in: agent_working_directory/openhands_trajectory/
         trajectory_dir = os.path.join(agent_working_directory, "openhands_trajectory")
 
-        conversation = Conversation(agent=agent, workspace=agent_working_directory, persistence_dir=trajectory_dir)
+        conversation = Conversation(
+            agent=agent,
+            workspace=agent_working_directory,
+            persistence_dir=trajectory_dir,
+            max_iteration_per_run=int(max_turns),
+        )
 
         # Send the task prompt
         logger.debug(f"\n{'─' * 80}")

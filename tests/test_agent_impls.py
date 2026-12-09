@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -127,6 +130,34 @@ def test_pydantic_ai_impl_wraps_malformed_provider_json(tmp_path, monkeypatch):
     assert "z-ai/glm-5.2" in message
     assert "OpenRouter" in message
     assert "$OPENROUTER_TEST_KEY" in message
+
+
+def test_openhands_respects_configured_turn_limit(monkeypatch, tmp_path):
+    from sia.agent_impls import run_agent
+    from sia.config import Config
+
+    conversation = Mock()
+    create_conversation = Mock(return_value=conversation)
+    monkeypatch.setitem(
+        sys.modules,
+        "openhands.sdk",
+        SimpleNamespace(Agent=Mock(), Conversation=create_conversation, LLM=Mock(), Tool=Mock()),
+    )
+    monkeypatch.setitem(
+        sys.modules, "openhands.tools.file_editor", SimpleNamespace(FileEditorTool=SimpleNamespace(name="file_editor"))
+    )
+    monkeypatch.setitem(
+        sys.modules, "openhands.tools.terminal", SimpleNamespace(TerminalTool=SimpleNamespace(name="terminal"))
+    )
+    monkeypatch.setenv("SIA_MAX_TURNS", "5")
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    config = Config.from_env()
+
+    asyncio.run(run_agent("test-model", str(config.DEFAULT_MAX_TURNS), "prompt", str(tmp_path), agent_impl="openhands"))
+
+    create_conversation.assert_called_once()
+    assert create_conversation.call_args.kwargs.get("max_iteration_per_run") == 5
+    conversation.run.assert_called_once_with()
 
 
 def test_openhands_model_gets_openai_prefix_for_compatible_provider():
